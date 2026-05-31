@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  CASHIER
+}
+
+enum Session {
+  BREAKFAST
+  LUNCH
+  DINNER
+}
+
+enum Category {
+  VEG
+  EGG
+}
+
+enum BillStatus {
+  COMPLETED
+  CANCELLED
+}
+
+enum SyncStatus {
+  SYNCED
+  PENDING
+}
+
+enum BillType {
+  PARCEL
+  DINING
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  nameTa    String
+  username  String   @unique
+  pin       String
+  role      Role     @default(CASHIER)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  bills          Bill[]
+  shiftSummaries ShiftSummary[]
+}
+
+model MenuItem {
+  id        String   @id @default(cuid())
+  nameEn    String
+  nameTa    String
+  price     Decimal  @db.Decimal(10, 2)
+  session   Session
+  category  Category @default(VEG)
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  billItems BillItem[]
+}
+
+model Bill {
+  id          String     @id @default(cuid())
+  billNumber  Int
+  session     Session
+  date        DateTime   @db.Date
+  cashier     User       @relation(fields: [cashierId], references: [id])
+  cashierId   String
+  subtotal    Decimal    @db.Decimal(10, 2)
+  cgst        Decimal    @db.Decimal(10, 2)
+  sgst        Decimal    @db.Decimal(10, 2)
+  total       Decimal    @db.Decimal(10, 2)
+  cashPaid    Decimal    @db.Decimal(10, 2)
+  changeGiven Decimal    @db.Decimal(10, 2)
+  billType    BillType   @default(DINING)
+  tokenNumber Int?
+  status      BillStatus @default(COMPLETED)
+  syncStatus  SyncStatus @default(SYNCED)
+  createdAt   DateTime   @default(now())
+
+  items BillItem[]
+
+  @@unique([billNumber, date])
+}
+
+model BillItem {
+  id          String   @id @default(cuid())
+  bill        Bill     @relation(fields: [billId], references: [id], onDelete: Cascade)
+  billId      String
+  menuItem    MenuItem @relation(fields: [menuItemId], references: [id])
+  menuItemId  String
+  itemNameEn  String
+  itemNameTa  String
+  quantity    Int
+  priceAtTime Decimal  @db.Decimal(10, 2)
+  lineTotal   Decimal  @db.Decimal(10, 2)
+}
+
+model ShiftSummary {
+  id          String    @id @default(cuid())
+  cashier     User      @relation(fields: [cashierId], references: [id])
+  cashierId   String
+  session     Session
+  date        DateTime  @db.Date
+  openedAt    DateTime
+  closedAt    DateTime?
+  totalBills  Int       @default(0)
+  totalAmount Decimal   @db.Decimal(10, 2) @default(0)
+
+  @@unique([cashierId, session, date])
+}
+
+model Settings {
+  id               Int      @id @default(1)
+  restaurantNameEn String   @default("Murugan Unnavagam")
+  restaurantNameTa String   @default("முருகன் உண்ணவகம்")
+  address          String   @default("Palani - 624 601")
+  city             String   @default("பழனி")
+  gstin            String   @default("")
+  cgstPercent      Decimal  @db.Decimal(5, 2) @default(2.5)
+  sgstPercent      Decimal  @db.Decimal(5, 2) @default(2.5)
+  thankYouMsgEn    String   @default("Thank you! Come again!")
+  thankYouMsgTa    String   @default("நன்றி! மீண்டும் வாருங்கள்!")
+  updatedAt        DateTime @updatedAt
+}
